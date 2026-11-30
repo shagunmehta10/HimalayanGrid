@@ -11,20 +11,79 @@ import { API_BASE } from "./apiClient.js";
 const TLE_KEY = "hlg:sat:tles";
 const R_EARTH = 6371; // km (mean radius, for footprint maths)
 
-/** Fetch elements from the Local Hub; fall back to the last copy stored on-device. */
-export async function loadElements() {
-  try {
-    const res = await fetch(
-  `${API_BASE}/satellite/tles`);
-    if (!res.ok) throw new Error(`hub ${res.status}`);
-    const data = await res.json();
-    await set(TLE_KEY, data);
-    return { ...data, source: data.stale ? "hub-cache" : "live" };
-  } catch (err) {
-    const cached = await get(TLE_KEY);
-    if (cached) return { ...cached, stale: true, source: "device-cache" };
-    throw err;
+const SATELLITE_CATALOG = [
+  { noradId: 25544, short: "ISS", kind: "Space station", orbit: "LEO", role: "Crewed research laboratory.", match: /ISS|ZARYA/i },
+  { noradId: 25994, short: "Terra", kind: "Earth observation", orbit: "LEO (sun-synchronous)", role: "NASA Earth-observation satellite.", match: /TERRA/i },
+  { noradId: 27424, short: "Aqua", kind: "Earth observation", orbit: "LEO (sun-synchronous)", role: "NASA water-cycle observation satellite.", match: /AQUA/i },
+  { noradId: 37849, short: "Suomi NPP", kind: "Earth observation", orbit: "LEO (sun-synchronous)", role: "Earth-observation satellite carrying VIIRS.", match: /SUOMI|NPP/i },
+  { noradId: 33591, short: "NOAA 19", kind: "Weather", orbit: "LEO (polar)", role: "Polar-orbiting weather satellite.", match: /NOAA.?19/i },
+  { noradId: 39084, short: "Landsat 8", kind: "Earth observation", orbit: "LEO (sun-synchronous)", role: "Land-imaging satellite.", match: /LANDSAT.?8|LDCM/i },
+  { noradId: 49260, short: "Landsat 9", kind: "Earth observation", orbit: "LEO (sun-synchronous)", role: "Land-imaging satellite.", match: /LANDSAT.?9/i },
+  { noradId: 40697, short: "Sentinel-2A", kind: "Earth observation", orbit: "LEO (sun-synchronous)", role: "Copernicus land-imaging satellite.", match: /SENTINEL.?2A/i },
+  { noradId: 44804, short: "Cartosat-3", kind: "Earth observation", orbit: "LEO (sun-synchronous)", role: "Indian high-resolution mapping satellite.", match: /CARTOSAT/i },
+  { noradId: 41752, short: "INSAT-3DR", kind: "Weather / communication", orbit: "GEO (~74°E)", role: "Indian geostationary weather satellite.", match: /INSAT.?3DR/i },
+];
+
+function parsePublicTles(text) {
+  const lines = text.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+  const parsed = new Map();
+  for (let i = 0; i + 2 < lines.length; i++) {
+    if (!lines[i + 1].startsWith("1 ") || !lines[i + 2].startsWith("2 ")) continue;
+    const noradId = Number(lines[i + 1].slice(2, 7));
+    if (Number.isInteger(noradId)) parsed.set(noradId, { name: lines[i], line1: lines[i + 1], line2: lines[i + 2] });
+    i += 2;
   }
+  return SATELLITE_CATALOG.flatMap((entry) => {
+    const tle = parsed.get(entry.noradId);
+    if (!tle || !entry.match.test(tle.name)) return [];
+    return [{ noradId: entry.noradId, name: tle.name, short: entry.short, kind: entry.kind,
+      orbit: entry.orbit, role: entry.role, line1: tle.line1, line2: tle.line2 }];
+  });
+}
+
+/** Try the Local Hub, then CelesTrak directly (both key-free), then device cache. */
+export async function loadElements({ refresh = false } = {}) {
+  let lastError;
+  if (navigator.onLine) {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 12000);
+      try {
+        const res = await fetch(`${API_BASE}/satellite/tles${refresh ? "?refresh=1" : ""}`, { signal: ctrl.signal });
+        if (!res.ok) throw new Error(`Local Hub returned HTTP ${res.status}`);
+        const data = await res.json();
+        if (!Array.isArray(data.satellites) || !data.satellites.length) throw new Error("Local Hub returned no orbital records");
+        await set(TLE_KEY, data);
+        return { ...data, source: data.stale ? "hub-cache" : "live" };
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch (error) {
+      lastError = error;
+    }
+
+    try {
+      const ids = SATELLITE_CATALOG.map((s) => s.noradId).join(",");
+      const url = `https://celestrak.org/NORAD/elements/gp.php?CATNR=${ids}&FORMAT=tle`;
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 15000);
+      let response;
+      try { response = await fetch(url, { signal: ctrl.signal }); }
+      finally { clearTimeout(timer); }
+      if (!response.ok) throw new Error(`CelesTrak returned HTTP ${response.status}`);
+      const satellites = parsePublicTles(await response.text());
+      if (!satellites.length) throw new Error("CelesTrak returned no matching satellite records");
+      const data = { fetchedAt: Date.now(), satellites, stale: false };
+      await set(TLE_KEY, data);
+      return { ...data, source: "live" };
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  const cached = await get(TLE_KEY);
+  if (cached?.satellites?.length) return { ...cached, stale: true, source: "device-cache" };
+  throw lastError || new Error("Orbital data is not cached yet. Connect to the internet and retry.");
 }
 
 /** Attach a parsed satrec to each satellite record. Bad TLEs are skipped. */
