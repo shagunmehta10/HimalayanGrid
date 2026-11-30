@@ -395,7 +395,7 @@ export default function FieldCamera({ onSaved, notify }) {
             Take a photo of anything around you — people, plants, mountains, houses, roads — then label it in your own language, and even label the small parts too! Works offline; AI help needs internet.
           </div>
         </div>
-        <Badge tone={online ? "success" : "warning"} dot>{online ? "Online — AI labelling available" : "Offline — manual labelling"}</Badge>
+        <Badge tone={online ? "success" : "warning"} dot>{online ? "Online — hosted AI or no-key detection available" : "Offline — manual labelling"}</Badge>
       </div>
 
       <div className="panel-body">
