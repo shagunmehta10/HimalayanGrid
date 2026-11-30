@@ -375,7 +375,7 @@ HimalayanGrid/
 ## 1. Clone
 
 ```bash
-git clone https://github.com/NipunGoel12/HimalayanGrid.git
+git clone https://github.com/shagunmehta10/HimalayanGrid.git
 cd HimalayanGrid
 ```
 
@@ -436,42 +436,35 @@ During local development, Vite proxies `/api/*` requests to the backend.
 
 ## Backend
 
-Example:
+Set these variables in your local `backend/.env` file or your Render service:
 
 ```env
-NVIDIA_NEMOTRON_API_KEY=your_api_key
-NVIDIA_MODEL=your_model
-NVIDIA_BASE_URL=your_base_url
-
-EMBEDDING_PROVIDER=nvidia
-NVIDIA_EMBEDDING_MODEL=your_embedding_model
+PORT=4000
+NVIDIA_NEMOTRON_API_KEY=your_nvidia_api_key
+DB_PATH=./data/hlg.sqlite
+FRONTEND_URL=https://your-project.vercel.app
+MOCK_SATELLITE_LATENCY_MS=900
 ```
 
-Optional vision configuration:
+For Render, attach a persistent disk mounted at `/var/data` and set:
 
 ```env
-NVIDIA_VISION_MODEL=your_vision_model
+DB_PATH=/var/data/hlg.sqlite
 ```
+
+The same NVIDIA key is used by Hima and Field Camera. Optional overrides are
+`NVIDIA_NEMOTRON_MODEL`, `NVIDIA_VISION_MODEL`, `NVIDIA_API_BASE`, and
+`CELESTRAK_URL`. Do not add an API key to a `VITE_*` variable.
 
 ## Frontend
 
-The frontend can optionally use external satellite imagery providers:
+For local development, leave `VITE_API_URL` empty so Vite proxies API calls
+to `http://localhost:4000`. For Vercel, set it to the Render backend base URL
+only (no trailing slash and no `/api` suffix):
 
 ```env
-VITE_MAPBOX_TOKEN=your_token
+VITE_API_URL=https://your-backend-service.onrender.com
 ```
-
-or:
-
-```env
-VITE_MAPTILER_KEY=your_key
-```
-
-The application also includes satellite, terrain and Earth-observation layers that do not require these optional keys.
-
-> **Never expose the NVIDIA API key through a `VITE_*` environment variable.**
-
----
 
 # 🌐 Deployment
 
