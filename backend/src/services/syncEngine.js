@@ -54,8 +54,8 @@ async function runSync({ studentId, simulateFailure = false }) {
 
   // --- Upload phase: push queued learning events up to the school server ---
   const pendingEvents = db
-    .prepare("SELECT * FROM learning_events WHERE sync_status != 'synced'")
-    .all();
+    .prepare("SELECT * FROM learning_events WHERE student_id = ? AND sync_status != 'synced'")
+    .all(studentId);
 
   const updateEventStatus = db.prepare(
     "UPDATE learning_events SET sync_status = ?, synced = ?, retries = retries + ? WHERE id = ?"
