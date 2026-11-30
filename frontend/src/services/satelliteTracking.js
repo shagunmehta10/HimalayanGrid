@@ -24,21 +24,17 @@ const SATELLITE_CATALOG = [
   { noradId: 41752, short: "INSAT-3DR", kind: "Weather / communication", orbit: "GEO (~74°E)", role: "Indian geostationary weather satellite.", match: /INSAT.?3DR/i },
 ];
 
-function parsePublicTles(text) {
+function parsePublicTle(text, entry) {
   const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  const parsed = new Map();
-  for (let i = 0; i + 2 < lines.length; i++) {
+  for (let i = 0; i < lines.length - 2; i++) {
     if (!lines[i + 1].startsWith("1 ") || !lines[i + 2].startsWith("2 ")) continue;
     const noradId = Number(lines[i + 1].slice(2, 7));
-    if (Number.isInteger(noradId)) parsed.set(noradId, { name: lines[i], line1: lines[i + 1], line2: lines[i + 2] });
-    i += 2;
+    if (noradId === entry.noradId && entry.match.test(lines[i])) {
+      return { noradId, name: lines[i], short: entry.short, kind: entry.kind,
+        orbit: entry.orbit, role: entry.role, line1: lines[i + 1], line2: lines[i + 2] };
+    }
   }
-  return SATELLITE_CATALOG.flatMap((entry) => {
-    const tle = parsed.get(entry.noradId);
-    if (!tle || !entry.match.test(tle.name)) return [];
-    return [{ noradId: entry.noradId, name: tle.name, short: entry.short, kind: entry.kind,
-      orbit: entry.orbit, role: entry.role, line1: tle.line1, line2: tle.line2 }];
-  });
+  return null;
 }
 
 /** Try the Local Hub, then CelesTrak directly (both key-free), then device cache. */
@@ -63,16 +59,21 @@ export async function loadElements({ refresh = false } = {}) {
     }
 
     try {
-      const ids = SATELLITE_CATALOG.map((s) => s.noradId).join(",");
-      const url = `https://celestrak.org/NORAD/elements/gp.php?CATNR=${ids}&FORMAT=tle`;
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 15000);
-      let response;
-      try { response = await fetch(url, { signal: ctrl.signal }); }
-      finally { clearTimeout(timer); }
-      if (!response.ok) throw new Error(`CelesTrak returned HTTP ${response.status}`);
-      const satellites = parsePublicTles(await response.text());
-      if (!satellites.length) throw new Error("CelesTrak returned no matching satellite records");
+      // CelesTrak CATNR accepts one NORAD ID per request, not a comma list.
+      const results = await Promise.allSettled(SATELLITE_CATALOG.map(async (entry) => {
+        const url = `https://celestrak.org/NORAD/elements/gp.php?CATNR=${entry.noradId}&FORMAT=tle`;
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 12000);
+        try {
+          const response = await fetch(url, { signal: ctrl.signal });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const record = parsePublicTle(await response.text(), entry);
+          if (!record) throw new Error("No matching TLE record");
+          return record;
+        } finally { clearTimeout(timer); }
+      }));
+      const satellites = results.filter((x) => x.status === "fulfilled").map((x) => x.value);
+      if (!satellites.length) throw new Error("CelesTrak returned no matching satellite records for the selected catalog IDs");
       const data = { fetchedAt: Date.now(), satellites, stale: false };
       await set(TLE_KEY, data);
       return { ...data, source: "live" };
