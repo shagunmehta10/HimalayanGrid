@@ -284,11 +284,11 @@ function validateResponse(res) {
  *   Hima → NVIDIA Nemotron
  *
  * OFFLINE:
- *   No AI response.
+ *   Use a small, deterministic educational knowledge pack when a
+ *   matching topic is available. This is not a local LLM.
  *
- * IMPORTANT:
- * We do NOT silently fall back to the deterministic
- * knowledge pack when Nemotron fails.
+ * If Nemotron fails, a matching knowledge-pack answer is returned
+ * with fallback=true so the frontend can label it accurately.
  *
  * This makes actual API failures visible while debugging
  * and prevents the UI from falsely claiming that a local
@@ -337,11 +337,8 @@ async function answerQuestion({
     );
 
     /*
-     * Return the actual cloud error to the route.
-     *
-     * This is intentional during development.
-     * We do not hide Nemotron failures behind
-     * the old knowledge-pack fallback.
+     * Prefer a clearly-labelled deterministic lesson answer when
+     * the question matches the offline knowledge pack.
      */
     const local = localTutorAnswer(question);
     if (local.text) {
