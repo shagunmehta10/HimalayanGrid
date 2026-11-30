@@ -47,3 +47,65 @@ test("Field Camera extracts JSON from a model response", () => {
   const parsed = visionTest.extractJson('Here is the result: {"labels":[{"name":"river"}]}');
   assert.equal(parsed.labels[0].name, "river");
 });
+
+const { spawn } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const net = require("node:net");
+
+function unusedPort() {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const port = server.address().port;
+      server.close((error) => error ? reject(error) : resolve(port));
+    });
+  });
+}
+
+test("backend starts, serves health, and applies the CORS allowlist", async (t) => {
+  const port = await unusedPort();
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "hlg-smoke-"));
+  const child = spawn(process.execPath, [path.join(__dirname, "../src/server.js")], {
+    cwd: path.join(__dirname, ".."),
+    env: {
+      ...process.env,
+      PORT: String(port),
+      DB_PATH: path.join(tempDir, "hlg.sqlite"),
+      FRONTEND_URL: "https://frontend.example",
+      CORS_ORIGINS: "",
+    },
+    stdio: "ignore",
+  });
+
+  t.after(() => {
+    child.kill("SIGTERM");
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  let health;
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    try {
+      health = await fetch(`http://127.0.0.1:${port}/api/health`);
+      break;
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  }
+
+  assert.ok(health, "backend should start within 10 seconds");
+  assert.equal(health.status, 200);
+  assert.deepEqual(await health.json(), { ok: true, service: "hlg-backend" });
+
+  const allowed = await fetch(`http://127.0.0.1:${port}/api/health`, {
+    headers: { Origin: "https://frontend.example" },
+  });
+  assert.equal(allowed.headers.get("access-control-allow-origin"), "https://frontend.example");
+
+  const blocked = await fetch(`http://127.0.0.1:${port}/api/health`, {
+    headers: { Origin: "https://untrusted.example" },
+  });
+  assert.equal(blocked.headers.get("access-control-allow-origin"), null);
+});
