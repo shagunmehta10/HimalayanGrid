@@ -8,6 +8,24 @@ function serializeStudent(row) {
   return { ...row, weak_topics: JSON.parse(row.weak_topics || "[]") };
 }
 
+// POST /api/students/local — register/update an offline-first local profile on this hub.
+// This is profile synchronization, not authentication; production deployments need auth.
+router.post("/local", (req, res) => {
+  const { id, name, grade, language, village, avatar } = req.body || {};
+  if (typeof id !== "string" || !id.startsWith("local-") || !name || !Number.isInteger(Number(grade)) || !language) {
+    return res.status(400).json({ error: "A valid local profile (id, name, grade and language) is required" });
+  }
+  const now = Date.now();
+  db.prepare(
+    `INSERT INTO students (id, name, grade, language, village, avatar, weak_topics, updated_at, version)
+     VALUES (@id, @name, @grade, @language, @village, @avatar, '[]', @updated_at, 1)
+     ON CONFLICT(id) DO UPDATE SET name=excluded.name, grade=excluded.grade,
+       language=excluded.language, village=excluded.village, avatar=excluded.avatar,
+       updated_at=excluded.updated_at, version=students.version + 1`
+  ).run({ id, name, grade: Number(grade), language, village: village || null, avatar: avatar || "🎓", updated_at: now });
+  res.status(200).json(serializeStudent(db.prepare("SELECT * FROM students WHERE id = ?").get(id)));
+});
+
 // GET /api/students/:id
 router.get("/:id", (req, res) => {
   const student = db.prepare("SELECT * FROM students WHERE id = ?").get(req.params.id);

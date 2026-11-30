@@ -189,6 +189,20 @@ router.post("/ask", async (req, res) => {
   /*
    * Hima is offline / internet unavailable.
    */
+  if (result.mode === "knowledge-pack" && result.text) {
+    if (!localStudent) {
+      try {
+        logLearningEvent(studentId, "ai-question-answered", {
+          question,
+          mode: result.mode,
+        });
+      } catch (error) {
+        console.error("Failed to log offline learning event:", error.message);
+      }
+    }
+    return res.json(result);
+  }
+
   if (result.mode === "offline") {
     return res.status(503).json({
       ...result,
@@ -300,6 +314,10 @@ router.post("/explain", async (req, res) => {
     result.mode === "cloud" &&
     result.text
   ) {
+    return res.json(result);
+  }
+
+  if (result.mode === "knowledge-pack" && result.text) {
     return res.json(result);
   }
 

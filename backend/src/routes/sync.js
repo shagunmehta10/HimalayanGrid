@@ -41,6 +41,8 @@ router.post("/run", async (req, res) => {
     const result = await syncEngine.runSync({ studentId, simulateFailure });
     res.json(result);
   } catch (err) {
+    syncEngine.setError();
+    console.error("[sync] run failed:", err);
     res.status(500).json({ status: "SYNC_ERROR", error: err.message });
   }
 });

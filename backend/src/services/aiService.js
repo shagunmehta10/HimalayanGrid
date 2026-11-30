@@ -61,6 +61,81 @@ const LOCAL_KNOWLEDGE_PACK = [
       "The water cycle here starts with glacier and snow melt feeding rivers. Sun heats the river water, which evaporates, forms clouds over the peaks, cools, and falls again as rain or snow — the cycle repeats.",
   },
   {
+    topic: "Photosynthesis",
+    keywords: ["photosynthesis", "chlorophyll", "how plants make food"],
+    answer: "Photosynthesis is how green plants make food. Leaves use sunlight, water from the roots and carbon dioxide from the air to make sugar. Oxygen is released. Sunlight provides the energy for this process.",
+  },
+  {
+    topic: "Glaciers",
+    keywords: ["glacier", "ice sheet", "glacial melt"],
+    answer: "A glacier is a large, slow-moving body of ice formed when snow builds up and gets compressed over many years. Himalayan glaciers store fresh water and feed rivers. Warmer temperatures can make them shrink.",
+  },
+  {
+    topic: "Landslides",
+    keywords: ["landslide", "slope failure", "mudslide"],
+    answer: "A landslide happens when rock, soil or mud moves down a slope. Heavy rain, earthquakes, steep slopes and cutting trees can increase the risk. Stay away from fresh cracks and moving debris, and follow local emergency advice.",
+  },
+  {
+    topic: "Weather and Climate",
+    keywords: ["weather", "climate", "monsoon", "forecast"],
+    answer: "Weather describes conditions over a short time, such as today's rain or temperature. Climate is the usual pattern over many years. Mountains affect both: air cools as it rises, often forming clouds and rain or snow.",
+  },
+  {
+    topic: "Ecosystems",
+    keywords: ["ecosystem", "food chain", "habitat", "biodiversity"],
+    answer: "An ecosystem is made of living things and their surroundings. Plants capture energy from sunlight, animals eat plants or other animals, and decomposers return nutrients to the soil. Each part helps keep the ecosystem balanced.",
+  },
+  {
+    topic: "Soil",
+    keywords: ["soil", "topsoil", "erosion", "compost"],
+    answer: "Soil contains tiny rock pieces, water, air and organic matter. Healthy soil helps plants grow. Plant roots, ground cover and terraces can reduce soil erosion on mountain slopes.",
+  },
+  {
+    topic: "Water Conservation",
+    keywords: ["save water", "water conservation", "clean water", "water pollution"],
+    answer: "We can conserve water by fixing leaks, collecting rainwater, using only what we need and keeping waste out of streams. Clean mountain water is important for people, farms, plants and animals.",
+  },
+  {
+    topic: "Fractions and Decimals",
+    keywords: ["decimal", "tenths", "hundredths"],
+    answer: "A decimal is another way to write parts of a whole. For example, 0.5 means five tenths, which is equal to 1/2. The first digit after the decimal point shows tenths; the second shows hundredths.",
+  },
+  {
+    topic: "Percentage",
+    keywords: ["percentage", "percent", "%"],
+    answer: "Percent means 'out of 100'. For example, 25% means 25 out of 100, or one quarter. To find 10% of a number, divide it by 10.",
+  },
+  {
+    topic: "Area and Perimeter",
+    keywords: ["area", "perimeter"],
+    answer: "Perimeter is the distance around a shape. Area is the space inside it. For a rectangle, perimeter = 2 × (length + width), and area = length × width.",
+  },
+  {
+    topic: "Forces",
+    keywords: ["force", "gravity", "friction", "push", "pull"],
+    answer: "A force is a push or a pull. Gravity pulls objects toward Earth. Friction acts between surfaces and can slow movement. Forces can change an object's speed, direction or shape.",
+  },
+  {
+    topic: "Solar System",
+    keywords: ["solar system", "planet", "orbit", "moon"],
+    answer: "Our solar system has the Sun at its centre and eight planets that travel around it. Earth takes about one year to orbit the Sun. The Moon orbits Earth and reflects sunlight.",
+  },
+  {
+    topic: "Electricity",
+    keywords: ["electricity", "electric circuit", "battery", "conductor"],
+    answer: "Electric current flows through a closed circuit. A battery provides energy, wires provide a path, and a bulb or other device uses the energy. If the circuit is open, current cannot flow.",
+  },
+  {
+    topic: "Earthquakes",
+    keywords: ["earthquake", "tectonic plate", "seismic"],
+    answer: "An earthquake is shaking caused when rocks suddenly move along a fault in Earth's crust. During shaking, drop, cover and hold on. Stay away from windows and follow local safety instructions.",
+  },
+  {
+    topic: "Geometry",
+    keywords: ["triangle", "angle", "geometry", "right angle"],
+    answer: "Geometry studies shapes, sizes and positions. A triangle has three sides and its inside angles add to 180 degrees. A right angle measures 90 degrees.",
+  },
+  {
     topic: "Contour Map",
     keywords: [
       "contour",
@@ -284,11 +359,11 @@ function validateResponse(res) {
  *   Hima → NVIDIA Nemotron
  *
  * OFFLINE:
- *   No AI response.
+ *   Use a small, deterministic educational knowledge pack when a
+ *   matching topic is available. This is not a local LLM.
  *
- * IMPORTANT:
- * We do NOT silently fall back to the deterministic
- * knowledge pack when Nemotron fails.
+ * If Nemotron fails, a matching knowledge-pack answer is returned
+ * with fallback=true so the frontend can label it accurately.
  *
  * This makes actual API failures visible while debugging
  * and prevents the UI from falsely claiming that a local
@@ -305,13 +380,14 @@ async function answerQuestion({
   });
 
   if (!preferCloud) {
+    const local = localTutorAnswer(question);
+    if (local.text) return { ...local, fallback: true };
     return {
       text: null,
       mode: "offline",
       matchedTopic: null,
       fallback: false,
-      error:
-        "Hima requires an internet connection.",
+      error: "No matching offline lesson answer is available. Connect to the internet for Hima.",
     };
   }
 
@@ -336,12 +412,13 @@ async function answerQuestion({
     );
 
     /*
-     * Return the actual cloud error to the route.
-     *
-     * This is intentional during development.
-     * We do not hide Nemotron failures behind
-     * the old knowledge-pack fallback.
+     * Prefer a clearly-labelled deterministic lesson answer when
+     * the question matches the offline knowledge pack.
      */
+    const local = localTutorAnswer(question);
+    if (local.text) {
+      return { ...local, fallback: true, cloudError: err.message };
+    }
     return {
       text: null,
       mode: "cloud-error",

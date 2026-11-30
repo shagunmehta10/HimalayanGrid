@@ -7,7 +7,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "seed": "node src/db/index.js --seed-only"
+    "seed": "node src/db/index.js --seed-only",
+    "test": "node --test"
   },
   "dependencies": {
     "better-sqlite3": "^12.10.1",

@@ -195,7 +195,7 @@ function deriveConn({
     return CONN_STATES.LOCAL_HUB;
   }
 
-  return CONN_STATES.SYNCED;
+  return networkOn ? CONN_STATES.ONLINE : CONN_STATES.OFFLINE;
 }
 
 export default function App() {
@@ -254,15 +254,9 @@ export default function App() {
       next === CONN_STATES.SYNC_ERROR
     ) {
       setSyncFlag(next);
-    } else if (
-      next === CONN_STATES.SYNCED ||
-      next === "ONLINE" ||
-      next === "DONE"
-    ) {
+    } else if (next === CONN_STATES.SYNCED || next === "DONE") {
       setSyncFlag(null);
-
       const ts = Date.now();
-
       setLastSyncState(ts);
       setLastSync(ts);
     } else {
@@ -472,9 +466,11 @@ export default function App() {
       });
 
       setConnState(
-        res.status === "SYNC_ERROR"
-          ? CONN_STATES.SYNC_ERROR
-          : CONN_STATES.SYNCED
+        res.status === "DONE"
+          ? CONN_STATES.SYNCED
+          : res.status === "SYNC_ERROR"
+            ? CONN_STATES.SYNC_ERROR
+            : CONN_STATES.SYNCING
       );
     } catch {
       setConnState(
@@ -839,6 +835,7 @@ export default function App() {
                 <HimalayanMap
                   student={student}
                   openTopic={openTopic}
+                  notify={notify}
                 />
               )}
 
@@ -964,6 +961,7 @@ export default function App() {
                     setNetworkOn
                   }
                   setHubOn={setHubOn}
+                  notify={notify}
                 />
               )}
 

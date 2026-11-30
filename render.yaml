@@ -1,0 +1,29 @@
+# Render Blueprint for the Himalayan Learning Grid API.
+# This service is disk-backed because the application uses SQLite.
+services:
+  - type: web
+    name: himalayan-grid-api
+    runtime: node
+    plan: starter
+    region: singapore
+    branch: project-fixes-and-deployment
+    rootDir: backend
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
+    disk:
+      name: hlg-sqlite-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DB_PATH
+        value: /var/data/hlg.sqlite
+      - key: MOCK_SATELLITE_LATENCY_MS
+        value: "900"
+      - key: FRONTEND_URL
+        sync: false
+      - key: NVIDIA_NEMOTRON_API_KEY
+        sync: false
