@@ -44,7 +44,7 @@ export default function LiveSatelliteSection() {
   /* --- orbital elements --- */
   function loadOrbits(forceRefresh = false) {
     setEls({ status: "loading" });
-    loadElements()
+    loadElements({ refresh: forceRefresh })
       .then((d) => {
         const records = prepare(d.satellites);
         if (!records.length) throw new Error("no usable satellites");
