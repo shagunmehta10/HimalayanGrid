@@ -7,6 +7,7 @@ export const CONN_STATES = {
   LOCAL_HUB: "LOCAL_HUB",
   SYNCING: "SYNCING",
   SYNCED: "SYNCED",
+  ONLINE: "ONLINE",
   SYNC_ERROR: "SYNC_ERROR",
 };
 
@@ -30,6 +31,11 @@ export const CONN_COPY = {
     label: "Synced",
     detail: "Progress is up to date",
     tone: "success",
+  },
+  ONLINE: {
+    label: "Online",
+    detail: "Internet available — progress may still be waiting to sync",
+    tone: "info",
   },
   SYNC_ERROR: {
     label: "Sync error",
