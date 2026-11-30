@@ -6,6 +6,7 @@
  */
 import * as sat from "satellite.js";
 import { get, set } from "idb-keyval";
+import { API_BASE } from "./apiClient.js";
 
 const TLE_KEY = "hlg:sat:tles";
 const R_EARTH = 6371; // km (mean radius, for footprint maths)
@@ -14,7 +15,7 @@ const R_EARTH = 6371; // km (mean radius, for footprint maths)
 export async function loadElements() {
   try {
     const res = await fetch(
-  `${import.meta.env.VITE_API_URL || ""}/api/satellite/tles`);
+  `${API_BASE}/satellite/tles`);
     if (!res.ok) throw new Error(`hub ${res.status}`);
     const data = await res.json();
     await set(TLE_KEY, data);
