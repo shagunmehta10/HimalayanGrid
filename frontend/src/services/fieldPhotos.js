@@ -5,6 +5,7 @@
  * to "any language" call the Local Hub (which calls NVIDIA) and need internet.
  */
 import { get, set, del } from "idb-keyval";
+import { API_BASE } from "./apiClient.js";
 
 const INDEX_KEY = "hlg:fieldphotos:index";
 const photoKey = (id) => `hlg:fieldphotos:${id}`;
@@ -59,7 +60,7 @@ async function post(path, body, timeoutMs = 60000) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetch(`/api/vision${path}`, {
+    const res = await fetch(`${API_BASE}/vision${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
