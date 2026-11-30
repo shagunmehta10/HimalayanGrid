@@ -305,13 +305,14 @@ async function answerQuestion({
   });
 
   if (!preferCloud) {
+    const local = localTutorAnswer(question);
+    if (local.text) return { ...local, fallback: true };
     return {
       text: null,
       mode: "offline",
       matchedTopic: null,
       fallback: false,
-      error:
-        "Hima requires an internet connection.",
+      error: "No matching offline lesson answer is available. Connect to the internet for Hima.",
     };
   }
 
@@ -342,6 +343,10 @@ async function answerQuestion({
      * We do not hide Nemotron failures behind
      * the old knowledge-pack fallback.
      */
+    const local = localTutorAnswer(question);
+    if (local.text) {
+      return { ...local, fallback: true, cloudError: err.message };
+    }
     return {
       text: null,
       mode: "cloud-error",
