@@ -25,7 +25,7 @@ const SATELLITE_CATALOG = [
 ];
 
 function parsePublicTles(text) {
-  const lines = text.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+  const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
   const parsed = new Map();
   for (let i = 0; i + 2 < lines.length; i++) {
     if (!lines[i + 1].startsWith("1 ") || !lines[i + 2].startsWith("2 ")) continue;
