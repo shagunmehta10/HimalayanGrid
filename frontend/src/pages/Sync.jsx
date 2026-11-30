@@ -50,11 +50,13 @@ export default function Sync({ student, networkOn, connState, setConnState, setN
       if (res.status === "SYNC_ERROR") {
         setConnState(CONN_STATES.SYNC_ERROR);
         setPhase("SATELLITE WINDOW");
-      } else {
+      } else if (res.status === "DONE") {
         setPhase("PRIORITY DOWNLOAD");
         setConnState(CONN_STATES.SYNCED);
         setPhase("SYNCED");
         await setLastSync(Date.now());
+      } else {
+        setPhase("UPLOADING");
       }
       setForceSyncError(false);
     } catch {
