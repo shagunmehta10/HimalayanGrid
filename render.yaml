@@ -6,6 +6,7 @@ services:
     runtime: node
     plan: starter
     region: singapore
+    branch: project-fixes-and-deployment
     rootDir: backend
     buildCommand: npm ci
     startCommand: npm start
@@ -16,6 +17,8 @@ services:
       mountPath: /var/data
       sizeGB: 1
     envVars:
+      - key: NODE_ENV
+        value: production
       - key: DB_PATH
         value: /var/data/hlg.sqlite
       - key: MOCK_SATELLITE_LATENCY_MS
