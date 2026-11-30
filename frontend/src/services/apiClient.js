@@ -1,10 +1,11 @@
 /**
- * apiClient — thin wrapper Bhavya's frontend uses to talk to Nipun/Shagun backends.
+ * apiClient — shared wrapper for requests to the Himalayan Learning Grid API.
  * Screens never call fetch() directly.
  */
 import * as store from "./offlineStore.js";
 
-const BASE = `${import.meta.env.VITE_API_URL || ""}/api`;
+const API_ORIGIN = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const BASE = `${API_ORIGIN}/api`;
 
 async function request(path, options = {}) {
   const { timeoutMs = 12000, ...rest } = options;
