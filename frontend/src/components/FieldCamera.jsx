@@ -3,6 +3,7 @@ import { Camera, Upload, Sparkles, Download, Trash2, Volume2, Save, X, RefreshCc
 import { Badge, Button } from "./ui.jsx";
 import { CATEGORIES, LANGUAGES, WORDS, langKey } from "../data/fieldLabels.js";
 import { toJpeg, aiLabel, aiTranslate, listPhotos, savePhoto, loadPhoto, deletePhoto } from "../services/fieldPhotos.js";
+import { detectObjectsLocally } from "../services/localVision.js";
 import { queueLearningEvent } from "../services/offlineStore.js";
 
 const CAT = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
@@ -221,7 +222,16 @@ export default function FieldCamera({ onSaved, notify }) {
     if (!photo) return;
     setAiBusy(true); setMsg(null);
     try {
-      const { labels } = await aiLabel(photo.image, lang.custom ? lang.name : lang.name.replace(/ \(.*\)/, ""));
+      let labels, sourceNote = "";
+      try {
+        ({ labels } = await aiLabel(photo.image, lang.custom ? lang.name : lang.name.replace(/ \(.*\)/, "")));
+      } catch (providerError) {
+        // NVIDIA is optional: use an in-browser detector if the hosted model is
+        // unavailable or unconfigured. This keeps the original photo on device.
+        const local = await detectObjectsLocally(photo.image);
+        labels = local.labels;
+        sourceNote = " On-device detection (no API key); common objects only, positions approximate.";
+      }
       const fresh = labels.map((l) => ({
         id: newId("lb"), category: l.category, x: l.x, y: l.y, en: l.en, source: "ai",
         locals: l.local && key !== "en" ? { [key]: l.local } : {},
@@ -234,10 +244,10 @@ export default function FieldCamera({ onSaved, notify }) {
       setLabels((old) => [...old.filter((l) => l.source !== "ai"), ...fresh]);
       setSelectedId(null);
       setMsg(fresh.length
-        ? { tone: "success", text: `AI found ${fresh.length} thing${fresh.length === 1 ? "" : "s"}${partCount ? ` and ${partCount} part${partCount === 1 ? "" : "s"} (like eyes, roof, trunk...)` : ""}. Positions are approximate — drag any pin to fix it, or delete wrong ones.` }
+        ? { tone: "success", text: `${sourceNote ? "Local detector found" : "AI found"} ${fresh.length} thing${fresh.length === 1 ? "" : "s"}${partCount ? ` and ${partCount} part${partCount === 1 ? "" : "s"} (like eyes, roof, trunk...)` : ""}. Positions are approximate — drag any pin to fix it, or delete wrong ones.${sourceNote}` }
         : { tone: "warning", text: "The AI couldn't recognise anything clearly. Tap the photo to add labels yourself." });
     } catch (e) {
-      setMsg({ tone: "danger", text: `${e.message} You can still label by tapping the photo.` });
+      setMsg({ tone: "danger", text: `${e.message} You can still label by tapping the photo. For no-key detection, connect once to download the browser model.` });
     } finally { setAiBusy(false); }
   }
 
