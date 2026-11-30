@@ -167,6 +167,8 @@ function maybeRecordConflict(studentId) {
   );
 }
 
+function setError() { currentStatus = "SYNC_ERROR"; }
+
 function getStatus() {
   return { status: currentStatus, satellite: adapter.getStatus ? { connected: adapter.connected } : null };
 }
@@ -175,4 +177,4 @@ function getGatewayLog() {
   return gatewayLog.slice(0, 30);
 }
 
-module.exports = { runSync, getRankedCatalog, getStatus, getGatewayLog, adapter };
+module.exports = { runSync, getRankedCatalog, getStatus, getGatewayLog, setError, adapter };
