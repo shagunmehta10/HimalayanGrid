@@ -1,7 +1,7 @@
 /**
- * /api/satellite — live orbital elements from CelesTrak.
- * One public, key-free request fetches the catalog; valid elements are cached
- * in memory and on disk so the hub can serve its last copy offline.
+ * Key-free CelesTrak GP data. CelesTrak's CATNR selector is a single NORAD
+ * catalogue number; passing a comma-separated list can return no records.
+ * Fetch the small curated catalog concurrently, validating every TLE.
  */
 const express = require("express");
 const fs = require("fs");
@@ -9,7 +9,7 @@ const path = require("path");
 const { CATALOG } = require("../services/satelliteCatalog");
 
 const router = express.Router();
-const CELESTRAK_URL = process.env.CELESTRAK_URL || "https://celestrak.org/NORAD/elements/gp.php";
+const BASE_URL = process.env.CELESTRAK_URL || "https://celestrak.org/NORAD/elements/gp.php";
 const TTL_MS = 6 * 60 * 60 * 1000;
 const CACHE_FILE = path.join(path.dirname(process.env.DB_PATH || "./data/hlg.sqlite"), "tle-cache.json");
 let memory = null;
@@ -29,49 +29,50 @@ function saveDisk(data) {
     console.warn("[satellite] could not write TLE cache:", e.message);
   }
 }
-
-function parseCatalog(text) {
+function parseTle(text, entry) {
   const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  const byNorad = new Map();
   for (let i = 0; i < lines.length - 2; i++) {
     if (!lines[i + 1].startsWith("1 ") || !lines[i + 2].startsWith("2 ")) continue;
     const noradId = Number(lines[i + 1].slice(2, 7));
-    if (!Number.isInteger(noradId)) continue;
-    byNorad.set(noradId, { name: lines[i], line1: lines[i + 1], line2: lines[i + 2] });
-    i += 2;
+    if (noradId !== entry.noradId || !entry.match.test(lines[i])) continue;
+    return {
+      noradId, name: lines[i], short: entry.short, kind: entry.kind,
+      orbit: entry.orbit, role: entry.role, line1: lines[i + 1], line2: lines[i + 2],
+    };
   }
-  return byNorad;
+  return null;
 }
-
-async function refresh() {
-  const ids = CATALOG.map((entry) => entry.noradId).join(",");
-  const url = new URL(CELESTRAK_URL);
-  url.searchParams.set("CATNR", ids);
+async function fetchOne(entry) {
+  const url = new URL(BASE_URL);
+  url.searchParams.set("CATNR", String(entry.noradId));
   url.searchParams.set("FORMAT", "TLE");
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 15000);
-  let elements;
+  const timer = setTimeout(() => ctrl.abort(), 12000);
   try {
-    const response = await fetch(url, { signal: ctrl.signal, headers: { Accept: "text/plain" } });
-    if (!response.ok) throw new Error(`CelesTrak HTTP ${response.status}`);
-    elements = parseCatalog(await response.text());
+    const response = await fetch(url, {
+      signal: ctrl.signal,
+      headers: { Accept: "text/plain", "User-Agent": "HimalayanLearningGrid/1.0 (educational satellite tracker)" },
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const body = await response.text();
+    const record = parseTle(body, entry);
+    if (!record) throw new Error("No matching TLE in response");
+    return record;
   } finally {
     clearTimeout(timer);
   }
-
-  const satellites = CATALOG.flatMap((entry) => {
-    const tle = elements.get(entry.noradId);
-    if (!tle || !entry.match.test(tle.name)) return [];
-    return [{
-      noradId: entry.noradId, name: tle.name, short: entry.short,
-      kind: entry.kind, orbit: entry.orbit, role: entry.role,
-      line1: tle.line1, line2: tle.line2,
-    }];
-  });
-  if (!satellites.length) throw new Error("CelesTrak returned no matching TLE records");
+}
+async function refresh() {
+  const results = await Promise.allSettled(CATALOG.map(fetchOne));
+  const satellites = results.filter((x) => x.status === "fulfilled").map((x) => x.value);
+  const failures = results.filter((x) => x.status === "rejected");
+  if (!satellites.length) {
+    const first = failures[0]?.reason?.message || "No satellite records returned";
+    throw new Error(`CelesTrak did not return usable TLE data (${first})`);
+  }
   memory = { fetchedAt: Date.now(), satellites };
   saveDisk(memory);
-  console.info(`[satellite] refreshed ${satellites.length}/${CATALOG.length} orbital records`);
+  console.info(`[satellite] refreshed ${satellites.length}/${CATALOG.length} orbital records; ${failures.length} unavailable`);
   return memory;
 }
 
@@ -85,7 +86,7 @@ router.get("/tles", async (req, res) => {
   } catch (error) {
     console.warn("[satellite] live refresh failed:", error.message);
     if (memory) return res.json({ ...memory, stale: true });
-    return res.status(503).json({ error: "Orbital data is temporarily unavailable. Retry when the Local Hub has internet access." });
+    return res.status(503).json({ error: error.message });
   }
 });
 
