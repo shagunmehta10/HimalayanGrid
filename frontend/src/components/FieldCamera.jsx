@@ -395,7 +395,7 @@ export default function FieldCamera({ onSaved, notify }) {
             Take a photo of anything around you — people, plants, mountains, houses, roads — then label it in your own language, and even label the small parts too! Works offline; AI help needs internet.
           </div>
         </div>
-        <Badge tone={online ? "success" : "warning"} dot>{online ? "Online — hosted AI or no-key detection available" : "Offline — manual labelling"}</Badge>
+        <Badge tone={online ? "success" : "warning"} dot>{online ? "Online — hosted AI or no-key detection available" : "Offline — manual or cached on-device detection"}</Badge>
       </div>
 
       <div className="panel-body">
@@ -502,7 +502,7 @@ export default function FieldCamera({ onSaved, notify }) {
 
             <div className="fc-side">
               <div className="fc-actions">
-                <Button onClick={runAiLabel} loading={aiBusy} disabled={!online || aiBusy}><Sparkles size={14} /> Auto-label with AI</Button>
+                <Button onClick={runAiLabel} loading={aiBusy} disabled={aiBusy}><Sparkles size={14} /> Auto-label with AI</Button>
                 {needsTranslation && <Button variant="secondary" onClick={() => runTranslate()} loading={trBusy} disabled={!online || trBusy}><Languages size={14} /> Translate names</Button>}
               </div>
               {!online && <div className="faint" style={{ fontSize: 11.5 }}>AI labelling and translation need internet. Manual labelling works now.</div>}
