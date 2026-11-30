@@ -4,6 +4,7 @@
  * device so it works offline after the first successful translation.
  */
 import { get, set } from "idb-keyval";
+import { API_BASE } from "./apiClient.js";
 
 const cacheKey = (storyId, langKey) => `hlg:story-tr:${storyId}:${langKey}`;
 
@@ -14,7 +15,7 @@ export async function getStoryTranslation(storyId, story, langKey, languageName)
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 45000);
   try {
-    const res = await fetch("/api/vision/translate-story", {
+    const res = await fetch(`${API_BASE}/vision/translate-story`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ story: { title: story.title, steps: story.steps.map((s) => ({ title: s.title, text: s.text })) }, language: languageName }),
