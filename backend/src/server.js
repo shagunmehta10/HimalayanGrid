@@ -17,7 +17,22 @@ const satelliteRouter = require("./routes/satellite");
 const visionRouter = require("./routes/vision");
 
 const app = express();
-app.use(cors());
+const allowedOrigins = new Set([
+  ...(process.env.CORS_ORIGINS || "").split(","),
+  ...(process.env.FRONTEND_URL || "").split(","),
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  "http://localhost:4173",
+].map((origin) => origin.trim()).filter(Boolean));
+
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.has(origin)) return callback(null, true);
+    return callback(new Error("Origin not allowed by CORS"));
+  },
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+}));
 app.use(express.json({ limit: "2mb" }));
 
 app.get("/api/health", (_req, res) => res.json({ ok: true, service: "hlg-backend" }));
@@ -44,5 +59,5 @@ app.use((err, req, res, next) => {
 const PORT = process.env.PORT || 4000;
 app.listen(PORT, () => {
   console.log(`[hlg-backend] Local Hub API listening on http://localhost:${PORT}`);
-  console.log(`[hlg-backend] AI Tutor mode: ${process.env.ANTHROPIC_API_KEY ? "Cloud + Local fallback" : "Local Tutor only (no ANTHROPIC_API_KEY set)"}`);
+  console.log(`[hlg-backend] AI Tutor provider: ${process.env.NVIDIA_NEMOTRON_API_KEY ? "NVIDIA Nemotron configured" : "offline knowledge pack only (no NVIDIA key configured)"}`);
 });
