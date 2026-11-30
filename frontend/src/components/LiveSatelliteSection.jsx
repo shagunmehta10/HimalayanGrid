@@ -52,7 +52,7 @@ export default function LiveSatelliteSection() {
         setSelectedId((cur) => cur ?? (records.find((r) => r.noradId === 25544) || records[0]).noradId);
         setPassSeed(Date.now());
       })
-      .catch(() => setEls({ status: "error" }));
+      .catch((error) => setEls({ status: "error", message: error?.message || "No orbital data source responded." }));
   }
   useEffect(loadOrbits, []);
 
@@ -159,7 +159,7 @@ export default function LiveSatelliteSection() {
 
       {els.status === "error" && (
         <div className="callout danger section">
-          Orbital data isn't available yet. Connect once (start the Local Hub with internet) so the elements can be downloaded and saved on this device — after that this page works offline with the last saved orbits.
+          Orbital data could not be loaded. The page tries the Local Hub first and then the public CelesTrak feed (no API key required). Check your connection and select Refresh. {els.message}
         </div>
       )}
       {els.status === "loading" && <div className="panel panel-pad section"><SkeletonLines count={4} /></div>}
