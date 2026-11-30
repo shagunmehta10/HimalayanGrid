@@ -112,7 +112,7 @@ export const api = {
   async askTutor(payload) {
     try {
       const res = await request("/ai/ask", { method: "POST", body: JSON.stringify(payload) });
-      const unanswered = res.matchedTopic === null;
+      const unanswered = typeof res.text !== "string" || !res.text.trim();
       if (unanswered) await store.saveUnanswered(payload.question);
       return { ...res, unanswered };
     } catch {
