@@ -3,9 +3,11 @@
  * Screens never call fetch() directly.
  */
 import * as store from "./offlineStore.js";
+import { getLocalProfile } from "./localProfile.js";
 
 const API_ORIGIN = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
-const BASE = `${API_ORIGIN}/api`;
+export const API_BASE = `${API_ORIGIN}/api`;
+const BASE = API_BASE;
 
 async function request(path, options = {}) {
   const { timeoutMs = 12000, ...rest } = options;
@@ -36,8 +38,26 @@ export const api = {
       await store.cacheStudent(student);
       return student;
     } catch (e) {
+      const profile = getLocalProfile();
+      if (profile?.id === id && id.startsWith("local-")) {
+        try {
+          const student = await request("/students/local", {
+            method: "POST",
+            body: JSON.stringify({
+              id: profile.id, name: profile.name, grade: profile.grade,
+              language: profile.language, village: profile.region, avatar: "🎓",
+            }),
+          });
+          await store.cacheStudent(student);
+          return student;
+        } catch (registrationError) {
+          const cached = await store.getCachedStudent();
+          if (cached?.id === id) return cached;
+          throw registrationError;
+        }
+      }
       const cached = await store.getCachedStudent();
-      if (cached) return cached;
+      if (cached?.id === id) return cached;
       throw e;
     }
   },
@@ -204,7 +224,10 @@ export async function flushQueuedEvents() {
   const remaining = [];
   for (const ev of queued) {
     try {
-      await api.pushEvent({ studentId: "std-001", type: ev.type, payload: ev.payload });
+      const profile = getLocalProfile();
+      const cachedStudent = await store.getCachedStudent();
+      const studentId = profile?.id || cachedStudent?.id || "std-001";
+      await api.pushEvent({ studentId, type: ev.type, payload: ev.payload });
     } catch {
       remaining.push(ev);
     }
