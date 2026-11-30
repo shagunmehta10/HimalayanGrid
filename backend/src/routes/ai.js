@@ -318,16 +318,6 @@ router.post("/explain", async (req, res) => {
   }
 
   if (result.mode === "knowledge-pack" && result.text) {
-    if (!localStudent) {
-      try {
-        logLearningEvent(studentId, "ai-question-answered", {
-          question,
-          mode: result.mode,
-        });
-      } catch (error) {
-        console.error("Failed to log offline learning event:", error.message);
-      }
-    }
     return res.json(result);
   }
 
