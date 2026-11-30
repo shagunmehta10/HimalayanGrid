@@ -5,7 +5,7 @@
 import * as store from "./offlineStore.js";
 import { getLocalProfile } from "./localProfile.js";
 
-const API_ORIGIN = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const API_ORIGIN = (import.meta.env.VITE_API_URL || (import.meta.env.PROD ? "https://himalayan-grid-api.onrender.com" : "")).replace(/\/+$/, "");
 export const API_BASE = `${API_ORIGIN}/api`;
 const BASE = API_BASE;
 
