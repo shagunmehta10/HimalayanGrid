@@ -42,7 +42,7 @@ export default function LiveSatelliteSection() {
   const layer = layers.find((l) => l.id === layerId) || layers[0];
 
   /* --- orbital elements --- */
-  function loadOrbits() {
+  function loadOrbits(forceRefresh = false) {
     setEls({ status: "loading" });
     loadElements()
       .then((d) => {
@@ -153,7 +153,7 @@ export default function LiveSatelliteSection() {
               {els.source !== "live" && els.fetchedAt ? ` · ${Math.round(ageHours(new Date(els.fetchedAt)))}h old` : ""}
             </Badge>
           )}
-          <Button variant="secondary" onClick={loadOrbits} disabled={els.status === "loading"}><RefreshCw size={14} /> Refresh</Button>
+          <Button variant="secondary" onClick={() => loadOrbits(true)} disabled={els.status === "loading"}><RefreshCw size={14} /> Refresh</Button>
         </div>
       </div>
 
